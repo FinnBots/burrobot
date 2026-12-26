@@ -2093,11 +2093,23 @@ if(!HEADLESS){
     ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
   function hash2(x,y){ let h=((x*73856093)^(y*19349663))>>>0; h=(h^(h>>>13))>>>0; return h/4294967296; }
 
-  function drawRock(x,y){ const c=CELL;
-    ctx.fillStyle='#241f1c'; rr(x+1,y+1,c-2,c-2,4); ctx.fill();     // outline/shadow
-    ctx.fillStyle='#8a8f98'; rr(x+2,y+2,c-4,c-4,4); ctx.fill();     // body
-    ctx.fillStyle='#b9bec7'; rr(x+3,y+3,c-9,c-9,3); ctx.fill();     // highlight
-    ctx.fillStyle='#5f646d'; ctx.fillRect(x+4,y+c-6,c-8,2); }       // shade band
+  /* THE LOOK (26 Dec 2026): a sky with hills and grass, earth with stones and lit tunnel edges, a boulder that looks heavy, a lamp. Drawing only. */
+  function drawRock(x,y){ const f=(c,p)=>{ ctx.fillStyle=c; ctx.beginPath(); p.forEach((q,i)=>ctx[i?'lineTo':'moveTo'](x+q[0],y+q[1])); ctx.closePath(); ctx.fill(); };
+    f('#1d1916',[[4,1],[11,.4],[15.4,5],[15.6,11],[12,15.6],[4,15.6],[.4,11],[.8,5]]); f('#8a8f98',[[4.6,2],[10.6,1.6],[14.2,5.4],[14.4,10.6],[11.6,14.4],[4.6,14.4],[1.6,10.8],[2,5.4]]);
+    f('#c9ced6',[[4.6,2],[10.6,1.6],[8.6,5.6],[3.6,6.8],[2,5.4]]); f('#a4a9b2',[[8.6,5.6],[10.6,1.6],[14.2,5.4],[11,8]]); f('#5c616a',[[11,8],[14.2,5.4],[14.4,10.6],[11.6,14.4],[8.6,11.6]]); f('#70757e',[[3.6,10.6],[8.6,11.6],[11.6,14.4],[4.6,14.4],[1.6,10.8]]); }
+  function drawSkyline(P){ const h=SKY*CELL;
+    ctx.fillStyle='rgba(255,226,160,.9)'; ctx.beginPath(); ctx.arc(RUN.w*.78,h*.55,6.5,0,7); ctx.fill(); ctx.fillStyle='rgba(255,226,160,.22)'; ctx.beginPath(); ctx.arc(RUN.w*.78,h*.55,12,0,7); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.55)'; for(let i=0;i<16;i++) ctx.fillRect(hash2(i,3)*RUN.w,hash2(i,9)*h*.5,1,1);
+    ctx.fillStyle='rgba(30,18,38,.55)'; ctx.beginPath(); ctx.moveTo(0,h); for(let x=0;x<=RUN.w;x+=8) ctx.lineTo(x,h-8-6*Math.sin(x/23)-4*Math.sin(x/9.5)); ctx.lineTo(RUN.w,h); ctx.fill(); }
+  function drawEarth(g,x,y,px,py,b,BAND,HI){ const c=CELL, n=(hash2(x,y)*997)|0;
+    ctx.fillStyle=BAND[b]; ctx.fillRect(px,py,c,c);
+    ctx.fillStyle=HI[b]; ctx.fillRect(px+n%11,py+(n>>2)%12,3,2); ctx.fillRect(px+(n>>3)%13,py+(n>>1)%13,2,1);
+    ctx.fillStyle='rgba(0,0,0,.17)'; ctx.fillRect(px+(n>>1)%12,py+(n>>4)%12,3,2); ctx.fillRect(px+(n>>4)%13,py+n%13,2,1);
+    if(n%8===0){ ctx.fillStyle='rgba(240,230,220,.42)'; ctx.fillRect(px+4+n%5,py+5+n%4,4,2.6); ctx.fillStyle='rgba(0,0,0,.26)'; ctx.fillRect(px+4+n%5,py+7.6+n%4,4,1); }
+    const hole=(X,Y)=>Y>=SKY&&Y<ROWS&&X>=0&&X<COLS&&g[Y][X]===0;
+    if(hole(x,y-1)){ ctx.fillStyle='rgba(255,226,170,.55)'; ctx.fillRect(px,py,c,1.8); } if(hole(x,y+1)){ ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fillRect(px,py+c-1.8,c,1.8); }
+    if(hole(x-1,y)){ ctx.fillStyle='rgba(255,226,170,.25)'; ctx.fillRect(px,py,1.4,c); } if(hole(x+1,y)){ ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(px+c-1.4,py,1.4,c); }
+    if(y===SKY){ ctx.fillStyle='#5fae4e'; ctx.fillRect(px,py,c,3); ctx.fillStyle='#8fd66f'; ctx.fillRect(px,py,c,1.2); for(let i=0;i<4;i++) ctx.fillRect(px+i*4+n%3,py-2,1,2.4); } }
 
   /* Enemies are ROGUES from the shared cast (factory/templates/foes-layer.js): the plain
      digger-hunter is a ROLLER, the fire-breather a TORCH. 15px at rest, the hero's S, and
@@ -2130,15 +2142,11 @@ if(!HEADLESS){
 
   function draw(){ const g=s.grid; const P=worldPal(), BAND=P.band, BAND_HI=P.hi;
     const sky=ctx.createLinearGradient(0,0,0,SKY*CELL); sky.addColorStop(0,P.sky[0]); sky.addColorStop(1,P.sky[1]);
-    ctx.fillStyle=sky; ctx.fillRect(0,0,RUN.w,SKY*CELL);
+    ctx.fillStyle=sky; ctx.fillRect(0,0,RUN.w,SKY*CELL); drawSkyline(P);
     for(let y=SKY;y<ROWS;y++){ const b=bandOf(y);
       for(let x=0;x<COLS;x++){ const v=g[y][x], px=x*CELL, py=y*CELL;
         if(v===0){ ctx.fillStyle='#241a14'; ctx.fillRect(px,py,CELL,CELL); }
-        else { ctx.fillStyle=BAND[b]; ctx.fillRect(px,py,CELL,CELL);
-          const n=hash2(x,y); ctx.fillStyle=n>0.5?BAND_HI[b]:'rgba(0,0,0,0.14)';
-          ctx.fillRect(px+((n*11)|0)%CELL, py+((n*7)|0)%CELL, 2,2);
-          ctx.fillRect(px+((n*13)|0)%CELL, py+((n*17)|0)%CELL, 2,2);
-          if(y>SKY && g[y-1][x]===0){ ctx.fillStyle=BAND_HI[b]; ctx.fillRect(px,py,CELL,2); } }
+        else drawEarth(g,x,y,px,py,b,BAND,BAND_HI);
       } }
     for(const r of s.rocks){ let rx=r.cx*CELL, ry=(r.state==='fall'?r.fy:r.cy*CELL);
       if(r.state==='wobble') rx+=Math.sin(r.t*40)*1.5; drawRock(rx,ry); }
@@ -2150,6 +2158,7 @@ if(!HEADLESS){
       ctx.fillStyle='#5f4c57'; ctx.fillRect(x+(CELL>>1)-2,y+2,4,3);          // cap
       ctx.fillStyle='#7a4a10'; ctx.font='bold 6px system-ui'; ctx.textAlign='center'; ctx.fillText('OIL', x+CELL/2, y+CELL-4); ctx.textAlign='left';
       ctx.globalAlpha=1; }
+    if(s.player){ const [lx,ly]=actorPx(s.player), l=ctx.createRadialGradient(lx,ly,5,lx,ly,62); l.addColorStop(0,'rgba(255,222,150,.28)'); l.addColorStop(1,'rgba(255,222,150,0)'); ctx.fillStyle=l; ctx.fillRect(lx-62,ly-62,124,124); }
     for(const e of s.enemies){ const [ex,ey]=actorPx(e); drawEnemy(e,ex,ey); }
     if(s.harpoon){ const p=s.player, [px,py]=actorPx(p), d=DIRS[s.harpoon.dir], ex=px+d[0]*s.harpoon.cells*CELL, ey=py+d[1]*s.harpoon.cells*CELL;
       ctx.strokeStyle='#cfd8e8'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(ex,ey); ctx.stroke();
